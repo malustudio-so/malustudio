@@ -2,7 +2,7 @@ Ciao sono màlu,
 questo è il mio sito web: https://malustudio-so.github.io/malustudio
 
 Ci si può accedere liberamente, è formato da 3 pagine selezionabili dalla barra di navigazione (in alto): HOME, PROGETTI, SERVIZI.
-In fondo ad ogni pagina si trovano i contatti e crediti per i miei 3 progetti (@malustudio_so, @malurepair_so e @malu_is_here su Instagram).
+(\n)In fondo ad ogni pagina si trovano i contatti e crediti per i miei 3 progetti (@malustudio_so, @malurepair_so e @malu_is_here su Instagram).
 
 Note: 
   - Servizi disponibili da marzo 2027 (w.i.p. website)
