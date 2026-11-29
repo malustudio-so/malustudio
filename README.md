@@ -7,8 +7,9 @@ In fondo ad ogni pagina si trovano i contatti e crediti per i miei 3 progetti (@
 
 Note: 
   - Servizi disponibili da marzo 2027 (w.i.p. website)
-  - La pagina PROGETTI è ancora vuota dato che si è rivelataun lavoro più grande del previsto,
-     dovrò valutare quanto riportare per ogni progetto portato a termine negli ultimi 8 anni... cercherò di fare del mio meglio!
+  - La pagina PROGETTI riguarderà hardware musicale ed elettronica, principalmente applicazioni audio.
+    È ancora vuota dato che si è rivelato un lavoro più grande del previsto,
+     dovrò valutare quanto riportare e come farlo al meglio, per ogni progetto portato a termine negli ultimi 8 anni.
 
 [malustudio](https://malustudio-so.github.io/malustudio) è ottimizzato per visualizzazione rapida da computer e smartphone.
 
