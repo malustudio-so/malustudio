@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e9e3d9">
+<title>malustudio® — 3D viewer</title>
+<style>
+:root{color-scheme:light;--ink:#252322;--muted:#6d665e;--panel:rgba(250,248,244,.92);--line:rgba(44,39,34,.14);--accent:#751e48;--accent-soft:#f0dce5}
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;margin:0;overflow:hidden}
+body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#e9e3d9;color:var(--ink)}
+#stage{position:fixed;inset:0}
+canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+#hud{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(10px,2vw,22px);pointer-events:none}
+header,.bottom{pointer-events:none}
+.brand{display:inline-flex;flex-direction:column;align-items:flex-start;background:var(--panel);border:1px solid var(--line);box-shadow:0 10px 32px rgba(27,22,18,.10);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-radius:16px;padding:12px 16px;pointer-events:none}
+.brand strong{font-size:15px;letter-spacing:.025em;font-weight:850;line-height:1.05;white-space:nowrap}
+.brand strong sup{font-size:.58em;vertical-align:super;line-height:0;margin-left:1px;letter-spacing:0}
+.brand span{margin-top:5px;color:var(--muted);font-size:11px}
+.bottom{position:fixed;left:clamp(10px,2vw,22px);right:clamp(10px,2vw,22px);bottom:max(12px,env(safe-area-inset-bottom));display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.chips{display:flex;gap:6px;max-width:calc(100% - 78px);overflow-x:auto;padding:7px;border-radius:14px;background:var(--panel);border:1px solid var(--line);box-shadow:0 10px 32px rgba(27,22,18,.10);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);scrollbar-width:thin;pointer-events:auto;overscroll-behavior-x:contain}
+.chip{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.55);padding:8px 11px;font-size:11px;white-space:nowrap;color:var(--muted);-webkit-tap-highlight-color:transparent;flex:none}
+.chip[aria-pressed="true"]{background:var(--accent-soft);border-color:#d6a8bd;color:#541431}
+.dot{width:8px;height:8px;border-radius:50%;background:#a99d90;flex:none}
+.chip[aria-pressed="true"] .dot{background:var(--accent)}
+#controllerDock{position:relative;flex:none;pointer-events:auto;z-index:6}
+#controllerToggle{width:54px;height:54px;display:grid;place-items:center;padding:0;border:1px solid rgba(68,48,75,.22);border-radius:16px;background:rgba(221,214,228,.97);box-shadow:0 9px 24px rgba(27,22,18,.19);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#controllerToggle svg{width:39px;height:39px;display:block}
+#controllerToggle:active{transform:translateY(1px)}
+#rotation-controller{position:absolute;right:0;bottom:calc(100% + 10px);display:none;padding:9px;border-radius:18px;background:rgba(221,214,228,.97);border:1px solid rgba(68,48,75,.24);box-shadow:0 12px 32px rgba(27,22,18,.20);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);user-select:none;-webkit-user-select:none;touch-action:none}
+#controllerDock.open #rotation-controller{display:block}
+.dpad{--key:clamp(36px,4.2vw,44px);display:grid;grid-template-columns:repeat(3,var(--key));grid-template-rows:repeat(3,var(--key));gap:2px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.2))}
+.dpad-key{border:1px solid #22242a;background:linear-gradient(145deg,#45464d,#222329);color:#f5f0f3;font-size:16px;font-weight:850;padding:0;line-height:1;touch-action:none;display:grid;place-items:center;min-width:0;min-height:0;border-radius:7px;-webkit-tap-highlight-color:transparent;cursor:pointer}
+.dpad-key:active{background:#17181d;transform:scale(.96)}
+.dpad-key[data-turn="up"]{grid-column:2;grid-row:1;border-radius:8px 8px 5px 5px}
+.dpad-key[data-turn="left"]{grid-column:1;grid-row:2;border-radius:8px 5px 5px 8px}
+.dpad-key[data-turn="right"]{grid-column:3;grid-row:2;border-radius:5px 8px 8px 5px}
+.dpad-key[data-turn="down"]{grid-column:2;grid-row:3;border-radius:5px 5px 8px 8px}
+.dpad-home{grid-column:2;grid-row:2;background:linear-gradient(145deg,#8b234f,#551731);border:1px solid #3b1424;color:#fff;font-size:23px}
+.dpad-empty{pointer-events:none}
+#selection{position:fixed;top:max(14px,env(safe-area-inset-top));right:clamp(10px,2vw,22px);display:none;max-width:min(310px,calc(100vw - 150px));padding:10px 14px;border-radius:13px;background:var(--panel);border:1px solid var(--line);box-shadow:0 10px 32px rgba(27,22,18,.12);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-size:12px;font-weight:700;line-height:1.35;pointer-events:none;z-index:4}
+#selection.active{display:block}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#e9e3d9;z-index:5;transition:opacity .25s}
+#loading.hidden{opacity:0;pointer-events:none}
+.loader-card{background:rgba(250,248,244,.95);border:1px solid var(--line);border-radius:18px;padding:20px 24px;min-width:240px;text-align:center;box-shadow:0 16px 50px rgba(0,0,0,.10)}
+.spinner{width:25px;height:25px;border:3px solid #dfd4d7;border-top-color:var(--accent);border-radius:50%;margin:0 auto 12px;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#load-title{font-size:13px;font-weight:700}#load-note{font-size:11px;color:var(--muted);margin-top:5px}
+#error{display:none;position:fixed;inset:12px;z-index:8;place-items:center}
+#error>div{max-width:560px;background:white;border-radius:16px;padding:22px;border:1px solid #d5c7c7;box-shadow:0 20px 60px #0002}
+#error p{font-size:13px;line-height:1.55;color:#5d5550}
+@media(max-width:700px){
+ #hud{padding:max(9px,env(safe-area-inset-top)) 9px max(10px,env(safe-area-inset-bottom))}
+ .brand{padding:9px 11px;border-radius:12px}.brand strong{font-size:13px}.brand span{font-size:10px}
+ .bottom{left:9px;right:9px;bottom:max(9px,env(safe-area-inset-bottom));gap:8px}
+ .chips{max-width:calc(100% - 68px);padding:5px;border-radius:12px;gap:5px}
+ .chip{padding:8px 9px;font-size:10px}
+ #controllerToggle{width:48px;height:48px;border-radius:14px}
+ #controllerToggle svg{width:35px;height:35px}
+ #rotation-controller{padding:7px;border-radius:15px;bottom:calc(100% + 8px)}
+ .dpad{--key:37px;gap:2px}
+ #selection{top:max(12px,env(safe-area-inset-top));right:9px;max-width:calc(100vw - 145px);font-size:11px;padding:9px 11px;border-radius:11px}
+}
+@media(max-width:370px){.brand{padding:8px 9px}.brand strong{font-size:12px}.dpad{--key:34px}.chip{padding:7px 8px}}
+@media(max-height:520px) and (orientation:landscape){.dpad{--key:32px}#rotation-controller{padding:6px}#selection{top:10px}}
+@media(prefers-reduced-motion:reduce){.spinner{animation:none}*{scroll-behavior:auto!important}}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="stage" aria-label="Visualizzatore tridimensionale della mansarda-studio"></div>
+<div id="loading"><div class="loader-card"><div class="spinner"></div><div id="load-title">malustudio®</div><div id="load-note">Caricamento 3D viewer…</div></div></div>
+<div id="error"><div><strong>Il modello non si è caricato.</strong><p id="error-text">Verifica che studio.glb si trovi nella stessa cartella di index.html e apri la pagina tramite un server web, non direttamente come file locale.</p></div></div>
+<div id="hud">
+ <header><div class="brand"><strong>malustudio<sup>®</sup></strong><span>3D viewer</span></div></header>
+ <div class="bottom">
+  <nav class="chips" id="groups" aria-label="Mostra o nascondi componenti">
+   <button class="chip" data-group="floor" aria-pressed="true"><i class="dot"></i>Pavimento</button>
+   <button class="chip" data-group="desk" aria-pressed="true"><i class="dot"></i>Regia</button>
+   <button class="chip" data-group="speakers" aria-pressed="true"><i class="dot"></i>Monitor</button>
+   <button class="chip" data-group="piano" aria-pressed="true"><i class="dot"></i>Yamaha YDP</button>
+   <button class="chip" data-group="cabinet" aria-pressed="true"><i class="dot"></i>Beat Station</button>
+   <button class="chip" data-group="synth" aria-pressed="true"><i class="dot"></i>ESynth</button>
+   <button class="chip" data-group="mic" aria-pressed="true"><i class="dot"></i>Microfono</button>
+  </nav>
+  <div id="controllerDock">
+   <aside id="rotation-controller" aria-label="Croce direzionale per ruotare il modello">
+    <div class="dpad" aria-label="Ruota la vista">
+     <span class="dpad-empty"></span>
+     <button class="dpad-key" type="button" data-turn="up" aria-label="Ruota in alto">▲</button>
+     <span class="dpad-empty"></span>
+     <button class="dpad-key" type="button" data-turn="left" aria-label="Ruota a sinistra">◀</button>
+     <button class="dpad-key dpad-home" type="button" id="view-home" aria-label="Ripristina inquadratura iniziale" title="Vista iniziale">⌂</button>
+     <button class="dpad-key" type="button" data-turn="right" aria-label="Ruota a destra">▶</button>
+     <span class="dpad-empty"></span>
+     <button class="dpad-key" type="button" data-turn="down" aria-label="Ruota in basso">▼</button>
+     <span class="dpad-empty"></span>
+    </div>
+   </aside>
+   <button id="controllerToggle" type="button" aria-label="Apri joystick per ruotare il modello" aria-expanded="false" title="Joystick">
+    <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+     <path d="M23 27 L19 13" stroke="#25242b" stroke-width="4.2" stroke-linecap="round"/>
+     <circle cx="18" cy="10" r="5.4" fill="#8b234f" stroke="#30242d" stroke-width="1.5"/>
+     <path d="M9 29 Q9 26 13 26 H30 Q34 26 35 30 L37 37 Q37 40 33 40 H11 Q7 40 8 36 Z" fill="#393943" stroke="#211f27" stroke-width="1.6"/>
+     <path d="M14 31 H22 M18 27 V35" stroke="#f2eaf0" stroke-width="2.3" stroke-linecap="round"/>
+     <circle cx="29" cy="32" r="2.4" fill="#edc35b"/>
+     <circle cx="33" cy="36" r="2.4" fill="#72b8ad"/>
+    </svg>
+   </button>
+  </div>
+ </div>
+</div>
+<div id="selection" aria-live="polite"></div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const stage=document.getElementById('stage');
+const loading=document.getElementById('loading');
+const errorBox=document.getElementById('error');
+const errorText=document.getElementById('error-text');
+const selection=document.getElementById('selection');
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0xe9e3d9);
+const camera=new THREE.PerspectiveCamera(42,1,0.02,100);
+camera.up.set(0,1,0);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.12;
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+stage.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xfff4e3,0x64564c,2.1));
+const key=new THREE.DirectionalLight(0xffe6c6,2.5);
+key.position.set(4.5,7.5,5.5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);
+key.shadow.camera.left=-5;key.shadow.camera.right=5;key.shadow.camera.top=5;key.shadow.camera.bottom=-5;key.shadow.bias=-0.00015;scene.add(key);
+const fill=new THREE.DirectionalLight(0xe6edf6,0.75);fill.position.set(-5,4,-3);scene.add(fill);
+
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=false;controls.dampingFactor=0.07;
+controls.enablePan=true;controls.enableZoom=true;controls.enableRotate=true;
+controls.screenSpacePanning=true;
+controls.minDistance=0.48;controls.maxDistance=9.5;
+controls.minPolarAngle=0.08;controls.maxPolarAngle=Math.PI*0.495;
+
+let modelRoot=null;
+const categoryNames={
+ floor:new Set(['rug_base','rug_border','rug_pattern']),
+ desk:new Set(['desk','desk_detail','audio_gear','screen','screen_face','lamp','rack','chair','subwoofer','subwoofer_port','subwoofer_ring']),
+ speakers:new Set(['speaker_stands','speakers','speaker_cones']),
+ piano:new Set(['piano','piano_keys_white','piano_keys_black']),
+ cabinet:new Set(['cabinet','cabinet_devices','cabinet_screens','storage_items']),
+ synth:new Set(['esynth_table','esynth','esynth_base']),
+ mic:new Set(['mic','pop_filter','pop_filter_arm','mic_shield'])
+};
+const groupFor=rawName=>{
+ const name=String(rawName||'').toLowerCase();
+ if(name.startsWith('rug_'))return 'floor';
+ if(name.startsWith('speaker_')||name==='speakers'||name==='speaker_cones')return 'speakers';
+ if(name.startsWith('piano'))return 'piano';
+ if(name==='cabinet'||name.startsWith('cabinet_')||name==='storage_items')return 'cabinet';
+ if(name==='mic'||name==='mic_shield'||name.startsWith('pop_filter'))return 'mic';
+ if(name==='esynth'||name.startsWith('esynth_'))return 'synth';
+ if(name.startsWith('yamaha_promix01')||name==='desk'||name==='desk_detail'||name==='audio_gear'||name==='screen'||name==='screen_face'||name==='lamp'||name==='rack'||name==='chair'||name.startsWith('subwoofer'))return 'desk';
+ return 'desk';
+};
+const pretty={
+ rug_base:'Pavimento',rug_border:'Pavimento',rug_pattern:'Pavimento',
+ desk:'Scrivania / Regia',desk_detail:'Scrivania / Regia',audio_gear:'Scrivania / Regia',
+ yamaha_promix01:'Yamaha ProMix 01',yamaha_promix01_details:'Yamaha ProMix 01',
+ screen:'Monitor',screen_face:'Monitor',lamp:'Lampada',rack:'Rack',chair:'Sedia',
+ speaker_stands:'Monitor',speakers:'Monitor',speaker_cones:'Monitor',
+ mic:'Aston Origin',pop_filter:'Pop filter',pop_filter_arm:'Pop filter',mic_shield:'Mini reflection shield',
+ piano:'Yamaha YDP',piano_keys_white:'Yamaha YDP',piano_keys_black:'Yamaha YDP',
+ cabinet:'Beat Station',cabinet_devices:'Beat Station',cabinet_screens:'Beat Station',
+ cabinet_sp404:'SP-404',cabinet_sp404_display:'SP-404',
+ cabinet_technics:'Technics SL-1200MK2',cabinet_mixer:'Mixer',cabinet_mixer_displays:'Mixer',
+ storage_items:'Cassette · CD · Dock',
+ esynth_table:'ESynth',esynth_base:'ESynth',esynth:'ESynth',esynth_case:'ESynth',
+ esynth_side_panels:'ESynth',esynth_trim:'ESynth',esynth_osc_panel:'ESynth',esynth_fx_panel:'ESynth',
+ esynth_silver:'ESynth',esynth_controls:'ESynth',esynth_keyboard_bed:'ESynth',
+ esynth_keys_white:'ESynth',esynth_keys_black:'ESynth',esynth_switch_strip:'ESynth',esynth_switches:'ESynth',
+ esynth_sampler_panel:'ESynth',esynth_lcd:'ESynth',esynth_sampler_controls:'ESynth',
+ esynth_vumeter:'ESynth',esynth_power:'ESynth',esynth_audio_red:'ESynth',esynth_audio_black:'ESynth',
+ subwoofer:'Subwoofer',subwoofer_port:'Subwoofer',subwoofer_ring:'Subwoofer'
+};
+
+function fitDistance(box){
+ const sphere=box.getBoundingSphere(new THREE.Sphere());
+ const vFov=THREE.MathUtils.degToRad(camera.fov);
+ const hFov=2*Math.atan(Math.tan(vFov/2)*Math.max(camera.aspect,0.01));
+ const limitingHalfFov=Math.min(vFov,hFov)/2;
+ return sphere.radius/Math.sin(limitingHalfFov)*1.08;
+}
+function updateZoomLimit(){
+ if(!modelRoot)return;
+ const box=new THREE.Box3().setFromObject(modelRoot);
+ controls.maxDistance=fitDistance(box)*1.14;
+ controls.minDistance=0.48;
+}
+function frameHome(){
+ if(!modelRoot)return;
+ const box=new THREE.Box3().setFromObject(modelRoot);
+ const center=box.getCenter(new THREE.Vector3());
+ const size=box.getSize(new THREE.Vector3());
+ const span=Math.max(size.x,size.y,size.z);
+ const distance=fitDistance(box);
+ controls.target.copy(center);
+ camera.up.set(0,1,0);
+ const direction=new THREE.Vector3(1.18,0.78,1.52).normalize();
+ camera.position.copy(center).addScaledVector(direction,distance);
+ camera.near=Math.max(0.01,span/500);camera.far=span*20;camera.updateProjectionMatrix();
+ updateZoomLimit();controls.update();
+}
+
+// Smooth continuous D-pad rotation: acceleration on press and gentle easing on release.
+const turnSpeedMax=1.22; // radians per second
+let heldDirection=null;
+let lastDirection='right';
+let currentTurnSpeed=0;
+let turnFrame=null;
+let previousTurnTime=0;
+function applyRotation(direction, amount){
+ if(!modelRoot||amount<=0)return;
+ const target=controls.target.clone();
+ const offset=camera.position.clone().sub(target);
+ const spherical=new THREE.Spherical().setFromVector3(offset);
+ if(direction==='left')spherical.theta-=amount;
+ if(direction==='right')spherical.theta+=amount;
+ if(direction==='up')spherical.phi=Math.max(controls.minPolarAngle,spherical.phi-amount);
+ if(direction==='down')spherical.phi=Math.min(controls.maxPolarAngle,spherical.phi+amount);
+ spherical.makeSafe();
+ camera.position.copy(target).add(new THREE.Vector3().setFromSpherical(spherical));
+ camera.lookAt(target);
+ camera.updateMatrixWorld(true);
+ controls.update();
+}
+function animateTurn(now){
+ if(!previousTurnTime)previousTurnTime=now;
+ const dt=Math.min((now-previousTurnTime)/1000,0.05);
+ previousTurnTime=now;
+ const targetSpeed=heldDirection?turnSpeedMax:0;
+ const response=heldDirection?10.5:13.5;
+ currentTurnSpeed+=(targetSpeed-currentTurnSpeed)*(1-Math.exp(-response*dt));
+ if(currentTurnSpeed>0.0005)applyRotation(heldDirection||lastDirection,currentTurnSpeed*dt);
+ if(heldDirection||currentTurnSpeed>0.001){turnFrame=requestAnimationFrame(animateTurn);}
+ else{turnFrame=null;previousTurnTime=0;}
+}
+function startTurn(direction){
+ if(!modelRoot)return;
+ heldDirection=direction;lastDirection=direction;
+ if(!turnFrame){previousTurnTime=0;turnFrame=requestAnimationFrame(animateTurn);}
+}
+function stopTurn(direction){
+ if(direction&&heldDirection&&direction!==heldDirection)return;
+ heldDirection=null;
+}
+function bindHoldTurn(button){
+ const direction=button.dataset.turn;
+ button.addEventListener('pointerdown',event=>{
+  event.preventDefault();event.stopPropagation();
+  try{button.setPointerCapture(event.pointerId)}catch{}
+  startTurn(direction);
+ });
+ for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,()=>stopTurn(direction));
+ button.addEventListener('keydown',event=>{
+  if(event.key==='Enter'||event.key===' '){event.preventDefault();startTurn(direction);}
+ });
+ button.addEventListener('keyup',()=>stopTurn(direction));
+ button.addEventListener('contextmenu',event=>event.preventDefault());
+}
+document.querySelectorAll('[data-turn]').forEach(bindHoldTurn);
+
+const controllerDock=document.getElementById('controllerDock');
+const controllerToggle=document.getElementById('controllerToggle');
+controllerToggle.addEventListener('click',event=>{
+ event.preventDefault();event.stopPropagation();
+ const open=!controllerDock.classList.contains('open');
+ controllerDock.classList.toggle('open',open);
+ controllerToggle.setAttribute('aria-expanded',String(open));
+});
+document.addEventListener('pointerdown',event=>{
+ if(!controllerDock.contains(event.target)){
+  controllerDock.classList.remove('open');controllerToggle.setAttribute('aria-expanded','false');
+ }
+});
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape'){
+  controllerDock.classList.remove('open');controllerToggle.setAttribute('aria-expanded','false');
+  stopTurn();
+ }
+});
+document.getElementById('view-home').addEventListener('click',event=>{
+ event.preventDefault();event.stopPropagation();stopTurn();frameHome();selection.classList.remove('active');selection.textContent='';delete selection.dataset.group;
+});
+
+const categoryRoots={};
+const groupVisibility={floor:true,desk:true,speakers:true,piano:true,cabinet:true,synth:true,mic:true};
+function setGroupVisible(group,visible){
+ groupVisibility[group]=visible;
+ const root=categoryRoots[group];
+ if(root)root.visible=visible;
+ document.querySelector(`[data-group="${group}"]`)?.setAttribute('aria-pressed',String(visible));
+ if(!visible&&selection.dataset.group===group){selection.classList.remove('active');selection.textContent='';delete selection.dataset.group;}
+}
+document.querySelectorAll('#groups [data-group]').forEach(button=>button.addEventListener('click',event=>{
+ event.preventDefault();event.stopPropagation();
+ const group=button.dataset.group;const visible=button.getAttribute('aria-pressed')!=='true';setGroupVisible(group,visible);
+}));
+
+const loader=new GLTFLoader();
+loader.load('./studio.glb?build=final-selection',gltf=>{
+ modelRoot=gltf.scene;modelRoot.name='malu_studio_3d_viewer';
+ modelRoot.updateMatrixWorld(true);
+ const meshes=[];
+ modelRoot.traverse(obj=>{if(obj.isMesh)meshes.push(obj);});
+ for(const mesh of meshes){
+  mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=true;
+  mesh.userData.partName=mesh.name||mesh.parent?.name||'componente';
+  mesh.userData.viewerGroup=groupFor(mesh.userData.partName);
+  if(Array.isArray(mesh.material))mesh.material.forEach(m=>{m.side=THREE.DoubleSide});else mesh.material.side=THREE.DoubleSide;
+  const group=mesh.userData.viewerGroup;
+  if(!categoryRoots[group]){
+   const root=new THREE.Group();root.name=`__visibility_${group}`;root.userData.viewerGroup=group;
+   modelRoot.add(root);categoryRoots[group]=root;
+   root.visible=groupVisibility[group]!==false;
+  }
+  categoryRoots[group].attach(mesh);
+ }
+ scene.add(modelRoot);frameHome();
+ loading.classList.add('hidden');
+},xhr=>{
+ if(xhr.total>0)document.getElementById('load-note').textContent=`Caricamento ${Math.round(xhr.loaded/xhr.total*100)}%`;
+},err=>{
+ console.error(err);loading.classList.add('hidden');errorBox.style.display='grid';
+ errorText.textContent='Non trovo studio.glb oppure il browser non può scaricarlo. Lascia studio.glb nella stessa cartella di index.html e apri la pagina tramite un server web. Three.js viene caricato dal CDN: serve una connessione Internet.';
+});
+
+const raycaster=new THREE.Raycaster();const pointer=new THREE.Vector2();
+renderer.domElement.addEventListener('click',event=>{
+ if(!modelRoot)return;
+ const rect=renderer.domElement.getBoundingClientRect();
+ pointer.x=((event.clientX-rect.left)/rect.width)*2-1;pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;
+ raycaster.setFromCamera(pointer,camera);
+ const hits=raycaster.intersectObject(modelRoot,true).filter(hit=>{const group=hit.object.userData.viewerGroup;return hit.object.visible&&(!group||!categoryRoots[group]||categoryRoots[group].visible);});
+ if(!hits.length){selection.classList.remove('active');selection.textContent='';delete selection.dataset.group;return;}
+ const mesh=hits[0].object;const name=mesh.userData.partName||mesh.name||'Componente';
+ selection.textContent=pretty[name]||name.replaceAll('_',' ');selection.dataset.group=mesh.userData.viewerGroup||'other';selection.classList.add('active');
+});
+
+function resize(){
+ const w=stage.clientWidth||window.innerWidth;const h=stage.clientHeight||window.innerHeight;
+ camera.aspect=w/h;camera.fov=camera.aspect<0.62?58:(camera.aspect<1.05?50:42);camera.updateProjectionMatrix();
+ renderer.setSize(w,h,false);updateZoomLimit();
+}
+window.addEventListener('resize',resize,{passive:true});window.addEventListener('orientationchange',()=>setTimeout(resize,120),{passive:true});resize();
+renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera)});
+</script>
+</body></html>
